@@ -41,7 +41,7 @@ function historyRows(){if(!$('historyRows'))return;const rev=db.games.slice().re
 
 function purgeCorruptImportedData(){if(!db.importedTeams)return;let bad=false;for(const d of Object.values(db.importedTeams)){for(const x of [d?.pendingHome,d?.pendingAway]){if(x?.raw&&!/^\d/.test(String(x.raw).trim()))bad=true}}if(bad){db.importedTeams={};db.importedAt=null;try{localStorage.setItem('nhlSystem',JSON.stringify(db))}catch{}}}
 
-window.addEventListener('DOMContentLoaded',()=>{purgeCorruptImportedData();tabs();$('loadSnapshot')?.addEventListener('click',snapshot);$('exportBackup')?.addEventListener('click',exportBackup);$('importBackup')?.addEventListener('click',importBackupFile);$('add')?.addEventListener('click',addGame);$('preview')?.addEventListener('click',proposalNow);$('home')?.addEventListener('change',proposalNow);$('away')?.addEventListener('change',proposalNow);$('importCsv')?.addEventListener('click',importCSV);$('search')?.addEventListener('input',teamRows);$('reset')?.addEventListener('click',()=>{if(confirm('Opravdu vymazat data aplikace?')){db=structuredClone(defaults);save()}});fillTeamSelects();ensureEntryDefaults();if($('away')&&$('away').options.length>1)$('away').selectedIndex=1;teamRows();historyRows();proposalNow();render();});
+window.addEventListener('DOMContentLoaded',()=>{purgeCorruptImportedData();tabs();$('loadSnapshot')?.addEventListener('click',snapshot);$('exportBackup')?.addEventListener('click',exportBackup);$('importBackup')?.addEventListener('click',importBackupFile);$('preview')?.addEventListener('click',proposalNow);$('home')?.addEventListener('change',proposalNow);$('away')?.addEventListener('change',proposalNow);$('importCsv')?.addEventListener('click',importCSV);$('search')?.addEventListener('input',teamRows);$('reset')?.addEventListener('click',()=>{if(confirm('Opravdu vymazat data aplikace?')){db=structuredClone(defaults);save()}});fillTeamSelects();ensureEntryDefaults();if($('away')&&$('away').options.length>1)$('away').selectedIndex=1;teamRows();historyRows();proposalNow();render();});
 
 
 
@@ -55,4 +55,15 @@ window.addEventListener('DOMContentLoaded',()=>{
    try{const rows=parseCSV(await f.text());const n=importCSVRows(rows);if(st)st.innerHTML=`<b class="good">Import hotový ✓</b> Načteno ${n} týmů.`;fillTeamSelects();teamRows();proposalNow();}
    catch(e){if(st)st.innerHTML=`<b class="bad">Chyba importu:</b> ${e.message}`;}
  });
+});
+
+
+window.addEventListener('DOMContentLoaded',()=>{
+ const saveBtn=document.getElementById('add');
+ if(saveBtn){
+   saveBtn.onclick=null;
+   saveBtn.addEventListener('click',()=>{
+     try{addGame()}catch(e){console.error(e);alert('Chyba při ukládání zápasu: '+e.message)}
+   });
+ }
 });
