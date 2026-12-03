@@ -42,3 +42,21 @@
  #teamRows td{white-space:normal;overflow-wrap:normal;word-break:normal}
  #teamRows .stateBadge{display:inline-block;width:auto;max-width:100%;white-space:normal;word-break:normal;overflow-wrap:break-word}
 }
+
+/* V40: compact desktop team overview; no crushed headings */
+@media(min-width:761px){
+ #teams{overflow-x:auto!important}
+ #teams table{width:1360px!important;min-width:1360px!important;table-layout:fixed!important}
+ #teams th,#teams td{padding:10px 8px!important;white-space:normal!important;word-break:keep-all!important;overflow-wrap:normal!important}
+ #teams th:nth-child(1),#teams td:nth-child(1){width:220px!important}
+ #teams th:nth-child(2),#teams td:nth-child(2){width:110px!important}
+ #teams th:nth-child(3),#teams td:nth-child(3){width:270px!important}
+ #teams th:nth-child(4),#teams td:nth-child(4){width:250px!important}
+ #teams th:nth-child(5),#teams td:nth-child(5){width:125px!important;text-align:right}
+ #teams th:nth-child(6),#teams td:nth-child(6){width:125px!important;text-align:right}
+ #teams th:nth-child(7),#teams td:nth-child(7){width:110px!important;text-align:right}
+ #teams th:nth-child(8),#teams td:nth-child(8){width:100px!important;text-align:right}
+ #teams th{white-space:nowrap!important}
+ #teamRows select{min-width:96px;padding:8px 5px}
+ #teamRows .stateBadge{font-size:13px;line-height:1.35}
+}
