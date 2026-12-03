@@ -60,3 +60,10 @@
  #teamRows select{min-width:96px;padding:8px 5px}
  #teamRows .stateBadge{font-size:13px;line-height:1.35}
 }
+
+/* V41: fix header overlaying Anaheim / first team row */
+#teams th{position:static!important;top:auto!important}
+#teams thead{position:static!important}
+#teams table{border-collapse:collapse}
+#teams thead tr{position:static!important}
+#teams tbody tr:first-child td{padding-top:14px!important}
