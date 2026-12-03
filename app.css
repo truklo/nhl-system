@@ -2,3 +2,25 @@
 :root{--bg:#08111f;--panel:#101d31;--panel2:#14243a;--text:#eef6ff;--muted:#93a9c2;--blue:#36a3ff;--green:#32d583;--red:#ff6677;--amber:#f6c344;--line:#263b55}*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#07101d,#0c1c30);color:var(--text);font:15px system-ui,Segoe UI,Arial}header{padding:22px max(18px,4vw);display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);background:#08111fcc;position:sticky;top:0;z-index:5}h1{font-size:23px;margin:0}.tag{color:var(--muted);font-size:13px}.wrap{max-width:1450px;margin:auto;padding:22px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.tabs button,.btn{border:1px solid var(--line);background:var(--panel2);color:var(--text);padding:10px 14px;border-radius:10px;cursor:pointer}.tabs button.active,.btn.primary{background:var(--blue);color:#00101e;border-color:transparent;font-weight:700}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);padding:17px;border-radius:14px;box-shadow:0 12px 30px #0003}.kpi b{display:block;font-size:25px;margin-top:8px}.muted{color:var(--muted)}.good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}section{display:none}section.active{display:block}.formgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}input,select{width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#091729;color:white}table{width:100%;border-collapse:collapse;margin-top:14px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}th{color:#a9c5e3;font-size:12px;position:sticky;top:73px;background:var(--panel)}tr:hover{background:#ffffff06}.pill{padding:3px 8px;border-radius:20px;background:#1a314d;font-size:12px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.bar{height:9px;background:#091729;border-radius:20px;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue)}.note{padding:12px;border-left:3px solid var(--amber);background:#f6c34412;border-radius:8px;margin:14px 0}.right{text-align:right}@media(max-width:900px){.grid,.formgrid{grid-template-columns:1fr 1fr}}@media(max-width:560px){.grid,.formgrid{grid-template-columns:1fr}th:nth-child(4),td:nth-child(4){display:none}.wrap{padding:12px}header{padding:14px}}
 
 #teamRows td{padding:14px 8px;vertical-align:top}.stateBadge{display:inline-block;padding:7px 9px;border-radius:8px;font-weight:700;line-height:1.25}.state-active{background:#f6c34422;color:#ffd868;border:1px solid #f6c34466}.state-start{background:#32d58322;color:#69e9ad;border:1px solid #32d58366}.state-wait{background:#36a3ff18;color:#9ed3ff;border:1px solid #36a3ff44}@media(max-width:760px){#teams table,#teams thead,#teams tbody,#teams th,#teams td,#teams tr{display:block}#teams thead{display:none}#teamRows tr{padding:14px;margin:12px 0;background:#0d1b2d;border:1px solid #263b55;border-radius:12px}#teamRows td{border:0;padding:6px 0}}
+
+/* V38: teams table readability */
+#teams{overflow-x:auto}
+#teams table{min-width:980px;table-layout:auto}
+#teams th,#teams td{white-space:normal;overflow-wrap:anywhere}
+#teams th:first-child,#teams td:first-child{min-width:150px;white-space:normal;font-weight:700}
+#teams th:nth-child(3),#teams td:nth-child(3),#teams th:nth-child(4),#teams td:nth-child(4){min-width:190px}
+#teamRows .stateBadge{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+@media(max-width:760px){
+ #teams{overflow-x:visible}
+ #teams table{min-width:0;width:100%;display:block}
+ #teamRows tr{overflow:hidden}
+ #teamRows td{display:grid!important;grid-template-columns:minmax(110px,35%) 1fr;gap:10px;align-items:start;white-space:normal;overflow-wrap:anywhere}
+ #teamRows td:first-child{display:block!important;min-width:0;font-size:18px;padding-bottom:10px;border-bottom:1px solid #263b55}
+ #teamRows td:nth-child(2)::before{content:'Skupina';color:#93a9c2;font-size:12px}
+ #teamRows td:nth-child(3)::before{content:'Série doma';color:#93a9c2;font-size:12px}
+ #teamRows td:nth-child(4)::before{content:'Série venku';color:#93a9c2;font-size:12px}
+ #teamRows td:nth-child(5)::before{content:'Vklady';color:#93a9c2;font-size:12px}
+ #teamRows td:nth-child(6)::before{content:'Vyplaceno';color:#93a9c2;font-size:12px}
+ #teamRows td:nth-child(7)::before{content:'Zisk';color:#93a9c2;font-size:12px}
+ #teamRows td:nth-child(8)::before{content:'ROI';color:#93a9c2;font-size:12px}
+}
