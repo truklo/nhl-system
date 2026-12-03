@@ -73,3 +73,20 @@ window.addEventListener('DOMContentLoaded',()=>{
    });
  }
 });
+
+// V43: keep selected teams, suggested stakes and proposal panel synchronized.
+function syncProposalV43(){
+  const h=$('home'),a=$('away');
+  if(!h||!a)return;
+  // Values in stake fields are suggestions unless the user edits them after selecting teams.
+  if($('stakeH')) $('stakeH').value='';
+  if($('stakeA')) $('stakeA').value='';
+  proposalNow();
+}
+window.addEventListener('DOMContentLoaded',()=>{
+  const h=$('home'),a=$('away');
+  if(h) h.addEventListener('change',()=>setTimeout(syncProposalV43,0));
+  if(a) a.addEventListener('change',()=>setTimeout(syncProposalV43,0));
+  const preview=$('preview');
+  if(preview) preview.addEventListener('click',()=>setTimeout(proposalNow,0));
+});
