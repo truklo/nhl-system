@@ -127,3 +127,47 @@ window.addEventListener('DOMContentLoaded',()=>{
   const preview=$('preview');
   if(preview) preview.addEventListener('click',()=>setTimeout(proposalNow,0));
 });
+function exportBackup() {
+  const data = localStorage.getItem('nhlSystem');
+  if (!data) {
+    alert('Žádná uložená data.');
+    return;
+  }
+  const blob = new Blob([data], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'NHL_ZALOHA.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
+async function importBackupFile() {
+  const file = document.getElementById('backupFile').files[0];
+  if (!file) {
+    alert('Nejdřív vyber soubor JSON.');
+    return;
+  }
+
+  try {
+    const data = JSON.parse(await file.text());
+
+    if (!data || !Array.isArray(data.games) ||
+        !data.opening || !data.groups ||
+        !data.importedTeams) {
+      throw new Error('Neplatná záloha');
+    }
+
+    if (!confirm('Obnovit zálohu? Současná data budou nahrazena.')) {
+      return;
+    }
+
+    localStorage.setItem('nhlSystem', JSON.stringify(data));
+    alert('Záloha obnovena!');
+    location.reload();
+  } catch (e) {
+    alert('Chyba zálohy: ' + e.message);
+  }
+}
