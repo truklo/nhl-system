@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);const money=x=>new Intl.NumberFormat('cs-CZ',{style:'currency',currency:'CZK',maximumFractionDigits:2}).format(x||0);
 const teams=['Anaheim Ducks','Boston Bruins','Buffalo Sabres','Calgary Flames','Carolina Hurricanes','Chicago Blackhawks','Colorado Avalanche','Columbus Blue Jackets','Dallas Stars','Detroit Red Wings','Edmonton Oilers','Florida Panthers','Los Angeles Kings','Minnesota Wild','Montreal Canadiens','Nashville Predators','New Jersey Devils','New York Islanders','New York Rangers','Ottawa Senators','Philadelphia Flyers','Pittsburgh Penguins','San Jose Sharks','Seattle Kraken','St. Louis Blues','Tampa Bay Lightning','Toronto Maple Leafs','Utah Mammoth','Vancouver Canucks','Vegas Golden Knights','Washington Capitals','Winnipeg Jets'];
 const systems={green:{name:'Zelená TOP 6',color:'#32d583',odds:2.8,stakes:[21,63,189,567,1701],trigger:0},yellow:{name:'Žlutá TOP 7–16',color:'#f6c344',odds:2,stakes:[5,10,30,60,120,240,480,960,1920],trigger:1},red:{name:'Červená 17–27',color:'#ff6677',odds:3,stakes:[5,5,10,20,40,80,160,320,640,1280,2560],trigger:2},out:{name:'Mimo systém 28–32',color:'#93a9c2',odds:0,stakes:[0],trigger:99}};
-const defaults={games:[],opening:{stake:0,ret:0},groups:{}};let db;try{db=JSON.parse(localStorage.getItem('nhlSystem')||JSON.stringify(defaults))}catch{db=structuredClone(defaults)};db.games??=[];db.opening??={stake:0,ret:0};db.groups??={};db.schemaVersion=50;
+const defaults={games:[],opening:{stake:0,ret:0},groups:{}};let db;try{db=JSON.parse(localStorage.getItem('nhlSystem')||JSON.stringify(defaults))}catch{db=structuredClone(defaults)};db.games??=[];db.opening??={stake:0,ret:0};db.groups??={};db.schemaVersion=52;
 function save(){try{localStorage.setItem('nhlSystem',JSON.stringify(db))}catch{};$('saveState').textContent='uloženo v zařízení';render()}
 function totals(){const stake=db.opening.stake+db.games.reduce((n,g)=>n+(g.sH||0)+(g.sA||0),0),ret=db.opening.ret+db.games.reduce((n,g)=>n+(g.rH||0)+(g.rA||0),0);return{stake,ret,p:ret-stake,roi:stake?(ret-stake)/stake*100:0}}
 function render(){const t=totals();$('kStake').textContent=money(t.stake);$('kReturn').textContent=money(t.ret);$('kProfit').textContent=money(t.p);$('kProfit').className=t.p>=0?'good':'bad';$('kRoi').textContent=t.roi.toFixed(2)+' %';$('kRoi').className=t.roi>=0?'good':'bad'}
@@ -44,24 +44,22 @@ function restoreSnapshot(snap){db.opening=snap.opening;db.importedTeams=snap.imp
   }
   // Series number counts the two zero-stake red rounds as rounds 1 and 2.
   function nextStakeAfter(team,loc,status,playedStake,beforeState=null){
-    const g=db.groups[team]||'yellow',sy=systems[g];
-    if(status==='v')return {active:false,next:0,step:0,text:'SÉRIE UKONČENA VÝHROU'};
-    if(g==='out')return {active:false,next:0,step:0,text:'MIMO SYSTÉM'};
-    if(playedStake>0){
-      let step=Number.isInteger(beforeState?.step)?beforeState.step:0;
-      if(!step){
-        const i=sy.stakes.indexOf(playedStake);
-        step=(i<0?1:i+1)+(g==='red'?2:0);
-      }
-      const maxStep=sy.stakes.length+(g==='red'?2:0);
-      const nextStep=Math.min(step+1,maxStep);
-      const stakeIndex=g==='red'?nextStep-3:nextStep-1;
-      const next=sy.stakes[Math.max(0,stakeIndex)];
-      return {active:true,next,step:nextStep,text:`POKRAČUJE • série ${nextStep} • další vklad ${money(next)}`};
-    }
-    return beforeState||locState(team,loc);
+  const group=db.groups[team]||'yellow',sys=systems[group];
+  if(status==='v')return {active:false,next:0,step:0,text:'SÉRIE UKONČENA VÝHROU'};
+  if(group==='out')return {active:false,next:0,step:0,text:'MIMO SYSTÉM'};
+  if(playedStake>0){
+    // Yellow and green series start at step 1: 5, 10, 30;
+    // Red series starts at step 3: 5, 5, 10.
+    const offset=group==='red'?3:1;
+    const prior=Number.isInteger(beforeState?.step)&&beforeState.step>0?beforeState.step:0;
+    const matched=sys.stakes.indexOf(playedStake);
+    const current=prior||(matched>=0?matched+offset:offset);
+    const step=Math.min(current+1,sys.stakes.length+offset-1);
+    const next=sys.stakes[Math.max(0,Math.min(sys.stakes.length-1,step-offset))];
+    return {active:true,next,step,text:`POKRAČUJE • série ${step} • další vklad ${money(next)}`};
   }
-
+  return beforeState||locState(team,loc);
+}
 function addGame(){ensureEntryDefaults();if(!$('date').value)return alert('Vyplň datum zápasu.');const round=numericStake($('round').value);if(!Number.isInteger(round)||round<1||round>84)return alert('Kolo musí být 1 až 84.');const home=$('home').value,away=$('away').value;if(home===away)return alert('Tým nemůže hrát sám proti sobě.');const res=$('result').value,win=$('winner').value,odH=nval($('oddsH').value),odA=nval($('oddsA').value);const autoH=currentStake(home,'h'),autoA=currentStake(away,'a');const sH=$('stakeH').value.trim()===''?autoH:numericStake($('stakeH').value),sA=$('stakeA').value.trim()===''?autoA:numericStake($('stakeA').value);if(![sH,sA].every(x=>Number.isFinite(x)&&x>=0&&x<=100000))return alert('Vklad musí být číslo od 0 do 100 000 Kč.');if((sH>0&&(!Number.isFinite(odH)||odH<1))||(sA>0&&(!Number.isFinite(odA)||odA<1)))return alert('U vsazeného týmu zadej skutečný kurz ze sázky.');const rH=win==='H'?sH*odH:0,rA=win==='A'?sA*odA:0,totalStake=sH+sA,payout=rH+rA,profit=payout-totalStake,snapshot=createSnapshot();const g={id:Date.now(),date:$('date').value,round,home,away,res,win,odH,odA,sH,sA,rH,rA,note:$('note').value,snapshot};db.games.push(g);for(const [team,loc,stake,ret,status] of [[home,'home',sH,rH,res==='H'?'v':res==='D'?'rp':'p'],[away,'away',sA,rA,res==='A'?'v':res==='D'?'rp':'p']]){const d=db.importedTeams?.[team];if(d){const beforeState=locState(team,loc==='home'?'h':'a');d.stake=(d.stake||0)+stake;d.ret=(d.ret||0)+ret;d.profit=d.ret-d.stake;const arr=d[loc]||[];const idx=Math.max(0,Math.min(83,g.round-1));arr[idx]={pending:false,status,raw:`${stake}${status}`};d[loc]=arr;d.pendingHome=loc==='home'?null:d.pendingHome;d.pendingAway=loc==='away'?null:d.pendingAway;d.postState=d.postState||{};if(stake>0)d.postState[loc]=nextStakeAfter(team,loc==='home'?'h':'a',status,stake,beforeState);else delete d.postState[loc]}}try{localStorage.setItem('nhlSystem',JSON.stringify(db))}catch{};save();teamRows();historyRows();proposalNow();$('note').value='';$('stakeH').value=$('stakeA').value='';alert(`Zápas uložen. Vklad ${money(totalStake)} • výplata ${money(payout)} • zisk/ztráta ${money(profit)}.`)}
 function undoGame(id){const i=db.games.findIndex(g=>g.id===id);if(i<0)return;const g=db.games[i];if(i!==db.games.length-1)return alert('Kvůli bezpečnosti lze vrátit jen poslední zapsaný zápas.');if(!g.snapshot)return alert('Tento starší zápis nemá zálohu pro vrácení.');if(!confirm(`Vrátit zápas ${g.home} – ${g.away}? Obnoví se stav před jeho uložením.`))return;restoreSnapshot(g.snapshot);db.games.splice(i,1);save();teamRows();historyRows();proposalNow();alert('Poslední zápis byl vrácen.')}
 function proposalNow(){const h=$('home').value,a=$('away').value,hs=locState(h,'h'),as=locState(a,'a'),hg=systems[db.groups[h]||'yellow'],ag=systems[db.groups[a]||'yellow'];const seriesSystem=(team,loc,st,g)=>{const raw=(st.raw||'').toLowerCase();if(!st.active||!raw)return g;if(raw.includes('+')||raw.includes('dat r')||/^(21|63|189|567|1701)$/.test(raw))return systems.green;return g};const hsys=seriesSystem(h,'h',hs,hg),asys=seriesSystem(a,'a',as,ag);$('stakeH').placeholder=String(hs.next||0);$('stakeA').placeholder=String(as.next||0);if(hsys?.odds)$('oddsH').value=hsys.odds.toFixed(2);if(asys?.odds)$('oddsA').value=asys.odds.toFixed(2);const htxt=hs.active?hs.text:'ČEKÁ NA START SÉRIE • bez sázky',atxt=as.active?as.text:'ČEKÁ NA START SÉRIE • bez sázky';$('proposal').innerHTML=`<div style="margin-top:8px"><b>${h} DOMA:</b> ${htxt}</div><div style="margin-top:6px"><b>${a} VONKU:</b> ${atxt}</div><div class="muted" style="margin-top:8px">Kurz zadej ručně podle skutečné sázky.</div>`}
@@ -74,35 +72,28 @@ function purgeCorruptImportedData(){return false}
   // Paid series state is reconstructed from the latest game snapshots and then
   // invalidated when a later zero-stake match occurs.
   function rebuildSeriesStateV46(){
-    if(!db.importedTeams || !Array.isArray(db.games))return;
-    for(const [team,d] of Object.entries(db.importedTeams)){
-      for(const [loc,short] of [['home','h'],['away','a']]){
-        const games=db.games.filter(g=>loc==='home'?g.home===team:g.away===team);
-        if(!games.length)continue;
-        const last=games[games.length-1];
-        const lastStake=loc==='home'?Number(last.sH||0):Number(last.sA||0);
-        const lastStatus=loc==='home'?(last.res==='H'?'v':'p'):(last.res==='A'?'v':'p');
-        d.postState??={};
-        if(lastStake===0){
-          delete d.postState[loc];
-        }else if(lastStatus==='v'){
-          d.postState[loc]={active:false,next:0,step:0,text:'SÉRIE UKONČENA VÝHROU'};
-        }else{
-          const snap=last.snapshot?.importedTeams?.[team]?.postState?.[loc];
-          const grp=db.groups[team]||'yellow',sy=systems[grp];
-          let step=snap?.step;
-          if(!Number.isInteger(step)||step<1){
-            const prior=games.filter(g=>g!==last).slice(-1)[0];
-            const priorStake=prior?(loc==='home'?Number(prior.sH||0):Number(prior.sA||0)):0;
-            step=priorStake>0?sy.stakes.indexOf(priorStake)+1+(grp==='red'?2:0):grp==='red'?3:1;
-          }
-          const nextStep=Math.min(step+1,sy.stakes.length+(grp==='red'?2:0));
-          const next=sy.stakes[Math.max(0,nextStep-1-(grp==='red'?2:0))];
-          d.postState[loc]={active:true,next,step:nextStep,text:`POKRAČUJE • série ${nextStep} • další vklad ${money(next)}`};
-        }
+  if(!db.importedTeams||!Array.isArray(db.games))return;
+  for(const [team,d] of Object.entries(db.importedTeams)){
+    for(const [loc,short] of [['home','h'],['away','a']]){
+      const games=db.games.filter(g=>loc==='home'?g.home===team:g.away===team);
+      if(!games.length)continue;
+      const last=games[games.length-1];
+      const stake=Number(loc==='home'?last.sH:last.sA)||0;
+      const status=last.res===(loc==='home'?'H':'A')?'v':last.res==='D'?'rp':'p';
+      d.postState??={};
+      if(stake===0){delete d.postState[loc];continue;}
+      let before=null;
+      if(last.snapshot?.importedTeams?.[team]){
+        const old=db;
+        try{
+          db={...old,importedTeams:last.snapshot.importedTeams,groups:last.snapshot.groups||old.groups};
+          before=locState(team,short);
+        }finally{db=old;}
       }
+      d.postState[loc]=nextStakeAfter(team,short,status,stake,before);
     }
   }
+}
 window.addEventListener('DOMContentLoaded',()=>{purgeCorruptImportedData();rebuildSeriesStateV46();tabs();$('loadSnapshot')?.addEventListener('click',snapshot);$('exportBackup')?.addEventListener('click',exportBackup);$('importBackup')?.addEventListener('click',importBackupFile);$('preview')?.addEventListener('click',proposalNow);$('home')?.addEventListener('change',proposalNow);$('away')?.addEventListener('change',proposalNow);$('importCsv')?.addEventListener('click',importCSV);$('search')?.addEventListener('input',teamRows);$('activeOnly')?.addEventListener('change',teamRows);$('reset')?.addEventListener('click',()=>{if(confirm('Opravdu vymazat data aplikace?')){db=structuredClone(defaults);save()}});fillTeamSelects();ensureEntryDefaults();if($('away')&&$('away').options.length>1)$('away').selectedIndex=1;teamRows();historyRows();proposalNow();render();});
 
 
