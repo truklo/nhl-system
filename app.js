@@ -354,16 +354,21 @@ function nhlTextCellV57(row,text){const td=document.createElement('td');td.textC
 function nhlRenderV57(games,date,updated){
  const box=$('nhlMatchesV57'),total=$('nhlTotalsV57'),status=$('nhlStatusV57');box.replaceChildren();
  // Schedule games may omit gameDate or gameType; use the enclosing gameWeek date.
- const dated=games.filter(g=>String(g.gameDate||g.scheduleDate||'').slice(0,10)===date);
+ const now=Date.now();
+ const tomorrow=nhlShiftDateV57(nhlPragueDateV57(new Date()),1);
+ const dated=games.filter(g=>{const ms=Date.parse(g.startTimeUTC||'');if(!Number.isFinite(ms))return false;
+   const local=nhlPragueDateV57(new Date(ms));
+   return nhlModeV57==='upcoming'?(ms>=now&&local<=tomorrow):local===date;
+ });
  const selected=dated.filter(g=>g.homeTeam?.abbrev&&g.awayTeam?.abbrev&&(g.gameType==null||Number(g.gameType)===2));
  selected.sort((a,b)=>String(a.startTimeUTC||'').localeCompare(String(b.startTimeUTC||'')));
- if(!selected.length){total.textContent=dated.length?'Rozpis obsahuje '+dated.length+' položek, ale žádný platný zápas základní části.':'Pro vybrané datum nebyl v načteném týdenním rozpisu nalezen zápas.';status.textContent='Rozpis načten: '+games.length+' zápasů v odpovědi, '+dated.length+' pro vybrané datum. Aktualizováno '+updated;return}
+ if(!selected.length){total.textContent=dated.length?'Rozpis obsahuje '+dated.length+' položek, ale žádný platný zápas základní části.':'Ve vybraném časovém období nebyl nalezen zápas.';status.textContent='Rozpis načten: '+games.length+' zápasů v odpovědi, '+dated.length+' pro vybrané datum. Aktualizováno '+updated;return}
  const table=document.createElement('table');table.className='v54-table';const head=document.createElement('thead'),hr=document.createElement('tr');
  for(const label of ['Čas','Zápas (VENKU → DOMA)','Sázka na tým','Skupina','Výhra','Remíza','Celkem','Stav'])nhlTextCellV57(hr,label);
  head.append(hr);table.append(head);const body=document.createElement('tbody');let winSum=0,drawSum=0,positions=0,pendingCount=0,unknown=0;
  for(const game of selected){
   const home=nhlTeamCodesV57[game.homeTeam.abbrev],away=nhlTeamCodesV57[game.awayTeam.abbrev];
-  const when=game.startTimeUTC?new Date(game.startTimeUTC).toLocaleString('cs-CZ',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'}):date;
+  const when=game.startTimeUTC?new Date(game.startTimeUTC).toLocaleString('cs-CZ',{timeZone:'Europe/Prague',hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'}):date;
   const match=(away||game.awayTeam.abbrev)+' → '+(home||game.homeTeam.abbrev);
   if(!home||!away)unknown++;
   for(const [team,loc,label] of [[away,'a','VENKU'],[home,'h','DOMA']]){
@@ -373,28 +378,45 @@ function nhlRenderV57(games,date,updated){
    body.append(row);if(p.pending)pendingCount++;else{winSum+=p.win;drawSum+=p.draw;positions++}
   }
  }
- if(!body.children.length){for(const game of selected){const row=document.createElement('tr');const away=nhlTeamCodesV57[game.awayTeam.abbrev]||game.awayTeam.abbrev,home=nhlTeamCodesV57[game.homeTeam.abbrev]||game.homeTeam.abbrev;const when=game.startTimeUTC?new Date(game.startTimeUTC).toLocaleString('cs-CZ',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'}):date;for(const v of [when,away+' → '+home,'Bez nové systémové sázky','-',money(0),money(0),money(0),'Rozpis NHL'])nhlTextCellV57(row,v);body.append(row)}}
+ if(!body.children.length){for(const game of selected){const row=document.createElement('tr');const away=nhlTeamCodesV57[game.awayTeam.abbrev]||game.awayTeam.abbrev,home=nhlTeamCodesV57[game.homeTeam.abbrev]||game.homeTeam.abbrev;const when=game.startTimeUTC?new Date(game.startTimeUTC).toLocaleString('cs-CZ',{timeZone:'Europe/Prague',hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'}):date;for(const v of [when,away+' → '+home,'Bez nové systémové sázky','-',money(0),money(0),money(0),'Rozpis NHL'])nhlTextCellV57(row,v);body.append(row)}}
  table.append(body);box.append(table);
  total.textContent=`${selected.length} zápasů • ${positions} nových pozic • výhry ${money(winSum)} + jištění remízy ${money(drawSum)} = ${money(winSum+drawSum)} • ${pendingCount} rozehraných pozic mimo nový součet`;
  status.textContent='Zdroj: NHL API přes veřejnou CORS bránu • načteno '+updated+(unknown?' • Pozor: '+unknown+' neznámých týmových zkratek':'');
 }
+// V57 local-day update: always use Europe/Prague, independent of browser locale.
+let nhlModeV57='upcoming';
+function nhlPragueDateV57(value){const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(value);const get=t=>parts.find(p=>p.type===t)?.value;return get('year')+'-'+get('month')+'-'+get('day')}
+function nhlShiftDateV57(iso,delta){const d=new Date(iso+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+delta);return d.toISOString().slice(0,10)}
 async function nhlLoadV57(){
  const date=$('nhlDateV57').value,status=$('nhlStatusV57');if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){status.textContent='Vyber platné datum.';return}
  status.textContent='Načítám rozpis NHL…';$('nhlTotalsV57').textContent='';$('nhlMatchesV57').replaceChildren();
- // NHL feed has no browser CORS header. A public relay reads only public NHL schedule data.
- const source='https://api-web.nhle.com/v1/schedule/'+date;
- const url='https://proxy.cors.dev/'+source;
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),15000);
+ const from=nhlModeV57==='upcoming'?nhlPragueDateV57(new Date()):date;
+ // Fetch adjacent North American schedule dates so midnight/early games in Czech time are included.
+ const days=[nhlShiftDateV57(from,-1),from,nhlShiftDateV57(from,1)];
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),20000);
  try{
-  const response=await fetch(url,{signal:ctrl.signal,cache:'no-store',credentials:'omit'});
-  if(!response.ok)throw new Error('HTTP '+response.status);
-  const payload=await response.json();if(!Array.isArray(payload.gameWeek))throw new Error('Neplatná odpověď rozpisu');
-  const games=payload.gameWeek.flatMap(day=>Array.isArray(day.games)?day.games.map(g=>({...g,scheduleDate:day.date||day.gameDate||day.gameDay||''})):[]);
-  nhlRenderV57(games,date,new Date().toLocaleString('cs-CZ'));
- }catch(err){status.textContent='Rozpis se nepodařilo načíst ('+(err.name==='AbortError'?'vypršel čas':err.message)+'). Zkontroluj připojení nebo to zkus později. Žádná data aplikace se nezměnila.'}
+  const replies=await Promise.all(days.map(async day=>{
+   const url='https://proxy.cors.dev/https://api-web.nhle.com/v1/schedule/'+day;
+   const response=await fetch(url,{signal:ctrl.signal,cache:'no-store',credentials:'omit'});
+   if(!response.ok)throw new Error('HTTP '+response.status);
+   const payload=await response.json();if(!Array.isArray(payload.gameWeek))throw new Error('Neplatná odpověď rozpisu');
+   return payload.gameWeek.flatMap(d=>Array.isArray(d.games)?d.games.map(g=>({...g,scheduleDate:d.date||d.gameDate||''})):[]);
+  }));
+  const seen=new Set(),games=[];
+  for(const game of replies.flat()){
+   const id=game.id||[game.startTimeUTC,game.homeTeam?.abbrev,game.awayTeam?.abbrev].join(':');
+   if(seen.has(id))continue;seen.add(id);games.push(game);
+  }
+  nhlRenderV57(games,date,new Date().toLocaleString('cs-CZ',{timeZone:'Europe/Prague'}));
+ }catch(err){status.textContent='Rozpis se nepodařilo načíst ('+(err.name==='AbortError'?'vypršel čas':err.message)+'). Žádná data aplikace se nezměnila.'}
  finally{clearTimeout(timer)}
 }
 window.addEventListener('DOMContentLoaded',()=>{
- const date=$('nhlDateV57'),button=$('nhlLoadV57');if(!date||!button)return;
- date.value=localISODate();button.addEventListener('click',nhlLoadV57);nhlLoadV57();
+ const date=$('nhlDateV57'),load=$('nhlLoadV57'),upcoming=$('nhlUpcomingV57'),chosen=$('nhlChosenV57');if(!date||!load||!upcoming||!chosen)return;
+ date.value=nhlPragueDateV57(new Date());
+ const mode=m=>{nhlModeV57=m;upcoming.classList.toggle('primary',m==='upcoming');chosen.classList.toggle('primary',m==='date');nhlLoadV57()};
+ upcoming.addEventListener('click',()=>mode('upcoming'));
+ chosen.addEventListener('click',()=>mode('date'));
+ date.addEventListener('change',()=>{nhlModeV57='date';upcoming.classList.remove('primary');chosen.classList.add('primary');nhlLoadV57()});
+ load.addEventListener('click',nhlLoadV57);mode('upcoming');
 });

@@ -16,3 +16,6 @@
 
 /* V57 NHL schedule */
 #nhlDateV57{max-width:180px;margin-top:6px}#nhlMatchesV57 table{min-width:920px}#nhlMatchesV57 td{white-space:nowrap}
+
+/* V57 local time schedule controls */
+#nhlUpcomingV57,#nhlChosenV57{min-height:43px}#nhlDateV57{min-width:150px}
