@@ -13,3 +13,6 @@
 
 /* V56 planning summary */
 .v56-summary{font-weight:700;color:var(--green);line-height:1.6;margin:12px 0}.v54-scroll table{width:100%}
+
+/* V57 NHL schedule */
+#nhlDateV57{max-width:180px;margin-top:6px}#nhlMatchesV57 table{min-width:920px}#nhlMatchesV57 td{white-space:nowrap}
