@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);const money=x=>new Intl.NumberFormat('cs-CZ',{style:'currency',currency:'CZK',maximumFractionDigits:2}).format(x||0);
 const teams=['Anaheim Ducks','Boston Bruins','Buffalo Sabres','Calgary Flames','Carolina Hurricanes','Chicago Blackhawks','Colorado Avalanche','Columbus Blue Jackets','Dallas Stars','Detroit Red Wings','Edmonton Oilers','Florida Panthers','Los Angeles Kings','Minnesota Wild','Montreal Canadiens','Nashville Predators','New Jersey Devils','New York Islanders','New York Rangers','Ottawa Senators','Philadelphia Flyers','Pittsburgh Penguins','San Jose Sharks','Seattle Kraken','St. Louis Blues','Tampa Bay Lightning','Toronto Maple Leafs','Utah Mammoth','Vancouver Canucks','Vegas Golden Knights','Washington Capitals','Winnipeg Jets'];
 const systems={green:{name:'Zelená TOP 6',color:'#32d583',odds:2.8,stakes:[21,63,189,567,1701],trigger:0},yellow:{name:'Žlutá TOP 7–16',color:'#f6c344',odds:2,stakes:[5,10,30,60,120,240,480,960,1920],trigger:1},red:{name:'Červená 17–27',color:'#ff6677',odds:3,stakes:[5,5,10,20,40,80,160,320,640,1280,2560],trigger:2},out:{name:'Mimo systém 28–32',color:'#93a9c2',odds:0,stakes:[0],trigger:99}};
-const defaults={games:[],opening:{stake:0,ret:0},groups:{}};let db;try{db=JSON.parse(localStorage.getItem('nhlSystem')||JSON.stringify(defaults))}catch{db=structuredClone(defaults)};db.games??=[];db.opening??={stake:0,ret:0};db.groups??={};db.schemaVersion=55;
+const defaults={games:[],opening:{stake:0,ret:0},groups:{}};let db;try{db=JSON.parse(localStorage.getItem('nhlSystem')||JSON.stringify(defaults))}catch{db=structuredClone(defaults)};db.games??=[];db.opening??={stake:0,ret:0};db.groups??={};db.schemaVersion=56;
 function save(){try{localStorage.setItem('nhlSystem',JSON.stringify(db))}catch{};$('saveState').textContent='uloženo v zařízení';render()}
 function totals(){const stake=db.opening.stake+db.games.reduce((n,g)=>n+(g.sH||0)+(g.sA||0),0),ret=db.opening.ret+db.games.reduce((n,g)=>n+(g.rH||0)+(g.rA||0),0);return{stake,ret,p:ret-stake,roi:stake?(ret-stake)/stake*100:0}}
 function render(){const t=totals();$('kStake').textContent=money(t.stake);$('kReturn').textContent=money(t.ret);$('kProfit').textContent=money(t.p);$('kProfit').className=t.p>=0?'good':'bad';$('kRoi').textContent=t.roi.toFixed(2)+' %';$('kRoi').className=t.roi>=0?'good':'bad';renderDashboardV54()}
@@ -302,7 +302,41 @@ function renderDashboardV54(){
   makeTable(seriesBox,running,'Žádné rozehrané série s čekajícím výsledkem.');
   makeTable(betsBox,ready,'Žádné další připravené vklady.');
   const count=$('v54Count');if(count)count.textContent=`Rozehráno: ${running.length} | Připraveno: ${ready.length}`;
+  renderNextRoundV56(ready,running);
 }
 
 function greenStakeLabel(team,loc){const st=locState(team,loc),p=greenSplitForState(team,loc);return money(p.win)+' + '+money(p.draw)+' = '+money(p.win+p.draw)}
 window.addEventListener('DOMContentLoaded',()=>{for(const id of ['drawStakeH','drawStakeA','drawOddsH','drawOddsA'])$(id)?.addEventListener('input',()=>{});proposalNow();});
+
+// V56: read-only financial planning. This is NOT a game schedule and does not change stored bets.
+function renderNextRoundV56(ready,running){
+ const box=$('nextRoundV56'),summary=$('nextRoundSummaryV56'),note=$('nextRoundNoteV56');
+ if(!box||!summary||!note)return;
+ box.replaceChildren();
+ const round=suggestedNextRound();
+ const all=ready.map(item=>{
+   const state=locState(item.team,item.label==='DOMA'?'h':'a');
+   const green=item.group==='green';
+   const split=green?greenSplitForState(item.team,item.label==='DOMA'?'h':'a'):null;
+   const win=green?split.win:Number(state.next)||0;
+   const draw=green?split.draw:0;
+   return {...item,win,draw,total:win+draw};
+ });
+ const total=all.reduce((sum,item)=>sum+item.total,0);
+ const winTotal=all.reduce((sum,item)=>sum+item.win,0);
+ const drawTotal=all.reduce((sum,item)=>sum+item.draw,0);
+ summary.textContent=`Návrh pro ${round}. kolo • ${all.length} připravených pozic • výhry ${money(winTotal)} + jištění remízy ${money(drawTotal)} = celkem ${money(total)}`;
+ note.textContent=`Jde o součet všech připravených týmových pozic DOMA/VENKU, ne o potvrzený rozpis ${round}. kola. Rozehraných pozic čekajících na výsledek: ${running.length}. Před skutečnou sázkou ověř soupeře, místo utkání a ručně zadej kurz i případnou změnu vkladu.`;
+ if(!all.length){const p=document.createElement('p');p.className='muted';p.textContent='Žádné připravené návrhy.';box.append(p);return}
+ const table=document.createElement('table');table.className='v54-table';
+ const head=document.createElement('thead'),hr=document.createElement('tr');
+ for(const name of ['Tým','Skupina','Místo','Série','Výhra','Remíza','Celkem']){const th=document.createElement('th');th.textContent=name;hr.append(th)}
+ head.append(hr);table.append(head);
+ const body=document.createElement('tbody');
+ for(const item of all){const row=document.createElement('tr');
+  for(const text of [item.team,systems[item.group].name,item.label,item.step?'#'+item.step:'start',money(item.win),money(item.draw),money(item.total)]){
+   const td=document.createElement('td');td.textContent=text;row.append(td)
+  }body.append(row)
+ }
+ table.append(body);box.append(table);
+}
