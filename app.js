@@ -353,9 +353,11 @@ function nhlPlanV57(team,loc){
 function nhlTextCellV57(row,text){const td=document.createElement('td');td.textContent=String(text);row.append(td)}
 function nhlRenderV57(games,date,updated){
  const box=$('nhlMatchesV57'),total=$('nhlTotalsV57'),status=$('nhlStatusV57');box.replaceChildren();
- const selected=games.filter(g=>g.gameDate===date&&Number(g.gameType)===2&&g.homeTeam?.abbrev&&g.awayTeam?.abbrev);
+ // Schedule games may omit gameDate or gameType; use the enclosing gameWeek date.
+ const dated=games.filter(g=>String(g.gameDate||g.scheduleDate||'').slice(0,10)===date);
+ const selected=dated.filter(g=>g.homeTeam?.abbrev&&g.awayTeam?.abbrev&&(g.gameType==null||Number(g.gameType)===2));
  selected.sort((a,b)=>String(a.startTimeUTC||'').localeCompare(String(b.startTimeUTC||'')));
- if(!selected.length){total.textContent='Pro vybrané datum nejsou v rozpisu žádné zápasy základní části.';status.textContent='Rozpis načten. Zdroj NHL • aktualizováno '+updated;return}
+ if(!selected.length){total.textContent=dated.length?'Rozpis obsahuje '+dated.length+' položek, ale žádný platný zápas základní části.':'Pro vybrané datum nebyl v načteném týdenním rozpisu nalezen zápas.';status.textContent='Rozpis načten: '+games.length+' zápasů v odpovědi, '+dated.length+' pro vybrané datum. Aktualizováno '+updated;return}
  const table=document.createElement('table');table.className='v54-table';const head=document.createElement('thead'),hr=document.createElement('tr');
  for(const label of ['Čas','Zápas (VENKU → DOMA)','Sázka na tým','Skupina','Výhra','Remíza','Celkem','Stav'])nhlTextCellV57(hr,label);
  head.append(hr);table.append(head);const body=document.createElement('tbody');let winSum=0,drawSum=0,positions=0,pendingCount=0,unknown=0;
@@ -371,6 +373,7 @@ function nhlRenderV57(games,date,updated){
    body.append(row);if(p.pending)pendingCount++;else{winSum+=p.win;drawSum+=p.draw;positions++}
   }
  }
+ if(!body.children.length){for(const game of selected){const row=document.createElement('tr');const away=nhlTeamCodesV57[game.awayTeam.abbrev]||game.awayTeam.abbrev,home=nhlTeamCodesV57[game.homeTeam.abbrev]||game.homeTeam.abbrev;const when=game.startTimeUTC?new Date(game.startTimeUTC).toLocaleString('cs-CZ',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'}):date;for(const v of [when,away+' → '+home,'Bez nové systémové sázky','-',money(0),money(0),money(0),'Rozpis NHL'])nhlTextCellV57(row,v);body.append(row)}}
  table.append(body);box.append(table);
  total.textContent=`${selected.length} zápasů • ${positions} nových pozic • výhry ${money(winSum)} + jištění remízy ${money(drawSum)} = ${money(winSum+drawSum)} • ${pendingCount} rozehraných pozic mimo nový součet`;
  status.textContent='Zdroj: NHL API přes veřejnou CORS bránu • načteno '+updated+(unknown?' • Pozor: '+unknown+' neznámých týmových zkratek':'');
@@ -386,7 +389,7 @@ async function nhlLoadV57(){
   const response=await fetch(url,{signal:ctrl.signal,cache:'no-store',credentials:'omit'});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const payload=await response.json();if(!Array.isArray(payload.gameWeek))throw new Error('Neplatná odpověď rozpisu');
-  const games=payload.gameWeek.flatMap(day=>Array.isArray(day.games)?day.games:[]);
+  const games=payload.gameWeek.flatMap(day=>Array.isArray(day.games)?day.games.map(g=>({...g,scheduleDate:day.date||day.gameDate||day.gameDay||''})):[]);
   nhlRenderV57(games,date,new Date().toLocaleString('cs-CZ'));
  }catch(err){status.textContent='Rozpis se nepodařilo načíst ('+(err.name==='AbortError'?'vypršel čas':err.message)+'). Zkontroluj připojení nebo to zkus později. Žádná data aplikace se nezměnila.'}
  finally{clearTimeout(timer)}
