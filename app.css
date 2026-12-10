@@ -7,3 +7,6 @@
 #teams th{position:static!important;top:auto!important}
 #teams thead,#teams thead tr{position:static!important}
 #teams tbody tr:first-child td{padding-top:14px!important}
+
+/* V54 dashboard */
+.v54-panel{margin-top:14px}.v54-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.v54-group{border-left:4px solid var(--blue);border-radius:9px;padding:12px;background:#091729;display:flex;flex-direction:column;gap:7px}.v54-scroll{overflow-x:auto}.v54-table{min-width:520px}.v54-table th{position:static}.v54-table td{white-space:nowrap}@media(max-width:640px){.v54-groups{grid-template-columns:1fr}.v54-panel{padding:12px}}
