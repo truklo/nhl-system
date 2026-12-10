@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);const money=x=>new Intl.NumberFormat('cs-CZ',{style:'currency',currency:'CZK',maximumFractionDigits:2}).format(x||0);
 const teams=['Anaheim Ducks','Boston Bruins','Buffalo Sabres','Calgary Flames','Carolina Hurricanes','Chicago Blackhawks','Colorado Avalanche','Columbus Blue Jackets','Dallas Stars','Detroit Red Wings','Edmonton Oilers','Florida Panthers','Los Angeles Kings','Minnesota Wild','Montreal Canadiens','Nashville Predators','New Jersey Devils','New York Islanders','New York Rangers','Ottawa Senators','Philadelphia Flyers','Pittsburgh Penguins','San Jose Sharks','Seattle Kraken','St. Louis Blues','Tampa Bay Lightning','Toronto Maple Leafs','Utah Mammoth','Vancouver Canucks','Vegas Golden Knights','Washington Capitals','Winnipeg Jets'];
 const systems={green:{name:'Zelená TOP 6',color:'#32d583',odds:2.8,stakes:[21,63,189,567,1701],trigger:0},yellow:{name:'Žlutá TOP 7–16',color:'#f6c344',odds:2,stakes:[5,10,30,60,120,240,480,960,1920],trigger:1},red:{name:'Červená 17–27',color:'#ff6677',odds:3,stakes:[5,5,10,20,40,80,160,320,640,1280,2560],trigger:2},out:{name:'Mimo systém 28–32',color:'#93a9c2',odds:0,stakes:[0],trigger:99}};
-const defaults={games:[],opening:{stake:0,ret:0},groups:{}};let db;try{db=JSON.parse(localStorage.getItem('nhlSystem')||JSON.stringify(defaults))}catch{db=structuredClone(defaults)};db.games??=[];db.opening??={stake:0,ret:0};db.groups??={};db.schemaVersion=56;
+const defaults={games:[],opening:{stake:0,ret:0},groups:{}};let db;try{db=JSON.parse(localStorage.getItem('nhlSystem')||JSON.stringify(defaults))}catch{db=structuredClone(defaults)};db.games??=[];db.opening??={stake:0,ret:0};db.groups??={};db.schemaVersion=57;
 function save(){try{localStorage.setItem('nhlSystem',JSON.stringify(db))}catch{};$('saveState').textContent='uloženo v zařízení';render()}
 function totals(){const stake=db.opening.stake+db.games.reduce((n,g)=>n+(g.sH||0)+(g.sA||0),0),ret=db.opening.ret+db.games.reduce((n,g)=>n+(g.rH||0)+(g.rA||0),0);return{stake,ret,p:ret-stake,roi:stake?(ret-stake)/stake*100:0}}
 function render(){const t=totals();$('kStake').textContent=money(t.stake);$('kReturn').textContent=money(t.ret);$('kProfit').textContent=money(t.p);$('kProfit').className=t.p>=0?'good':'bad';$('kRoi').textContent=t.roi.toFixed(2)+' %';$('kRoi').className=t.roi>=0?'good':'bad';renderDashboardV54()}
@@ -340,3 +340,58 @@ function renderNextRoundV56(ready,running){
  }
  table.append(body);box.append(table);
 }
+
+// V57: NHL schedule is read-only; no writes to db/localStorage.
+const nhlTeamCodesV57={ANA:'Anaheim Ducks',BOS:'Boston Bruins',BUF:'Buffalo Sabres',CGY:'Calgary Flames',CAR:'Carolina Hurricanes',CHI:'Chicago Blackhawks',COL:'Colorado Avalanche',CBJ:'Columbus Blue Jackets',DAL:'Dallas Stars',DET:'Detroit Red Wings',EDM:'Edmonton Oilers',FLA:'Florida Panthers',LAK:'Los Angeles Kings',MIN:'Minnesota Wild',MTL:'Montreal Canadiens',NSH:'Nashville Predators',NJD:'New Jersey Devils',NYI:'New York Islanders',NYR:'New York Rangers',OTT:'Ottawa Senators',PHI:'Philadelphia Flyers',PIT:'Pittsburgh Penguins',SJS:'San Jose Sharks',SEA:'Seattle Kraken',STL:'St. Louis Blues',TBL:'Tampa Bay Lightning',TOR:'Toronto Maple Leafs',UTA:'Utah Mammoth',VAN:'Vancouver Canucks',VGK:'Vegas Golden Knights',WSH:'Washington Capitals',WPG:'Winnipeg Jets'};
+function nhlPlanV57(team,loc){
+ const group=db.groups?.[team]||'yellow',st=locState(team,loc),pending=/^ROZEHRÁNO/.test(st.text||'');
+ if(!st.active||!(Number(st.next)>0)||group==='out')return {group,win:0,draw:0,total:0,pending};
+ const split=group==='green'?greenSplitForState(team,loc):null;
+ const win=split?Number(split.win)||0:Number(st.next)||0,draw=split?Number(split.draw)||0:0;
+ return {group,win,draw,total:win+draw,pending};
+}
+function nhlTextCellV57(row,text){const td=document.createElement('td');td.textContent=String(text);row.append(td)}
+function nhlRenderV57(games,date,updated){
+ const box=$('nhlMatchesV57'),total=$('nhlTotalsV57'),status=$('nhlStatusV57');box.replaceChildren();
+ const selected=games.filter(g=>g.gameDate===date&&Number(g.gameType)===2&&g.homeTeam?.abbrev&&g.awayTeam?.abbrev);
+ selected.sort((a,b)=>String(a.startTimeUTC||'').localeCompare(String(b.startTimeUTC||'')));
+ if(!selected.length){total.textContent='Pro vybrané datum nejsou v rozpisu žádné zápasy základní části.';status.textContent='Rozpis načten. Zdroj NHL • aktualizováno '+updated;return}
+ const table=document.createElement('table');table.className='v54-table';const head=document.createElement('thead'),hr=document.createElement('tr');
+ for(const label of ['Čas','Zápas (VENKU → DOMA)','Sázka na tým','Skupina','Výhra','Remíza','Celkem','Stav'])nhlTextCellV57(hr,label);
+ head.append(hr);table.append(head);const body=document.createElement('tbody');let winSum=0,drawSum=0,positions=0,pendingCount=0,unknown=0;
+ for(const game of selected){
+  const home=nhlTeamCodesV57[game.homeTeam.abbrev],away=nhlTeamCodesV57[game.awayTeam.abbrev];
+  const when=game.startTimeUTC?new Date(game.startTimeUTC).toLocaleString('cs-CZ',{hour:'2-digit',minute:'2-digit',day:'numeric',month:'numeric'}):date;
+  const match=(away||game.awayTeam.abbrev)+' → '+(home||game.homeTeam.abbrev);
+  if(!home||!away)unknown++;
+  for(const [team,loc,label] of [[away,'a','VENKU'],[home,'h','DOMA']]){
+   if(!team)continue;const p=nhlPlanV57(team,loc);if(!p.total)continue;
+   const row=document.createElement('tr');const group=systems[p.group]?.name||p.group;
+   for(const v of [when,match,team+' '+label,group,money(p.win),money(p.draw),money(p.total),p.pending?'Již rozehráno':'Nový návrh'])nhlTextCellV57(row,v);
+   body.append(row);if(p.pending)pendingCount++;else{winSum+=p.win;drawSum+=p.draw;positions++}
+  }
+ }
+ table.append(body);box.append(table);
+ total.textContent=`${selected.length} zápasů • ${positions} nových pozic • výhry ${money(winSum)} + jištění remízy ${money(drawSum)} = ${money(winSum+drawSum)} • ${pendingCount} rozehraných pozic mimo nový součet`;
+ status.textContent='Zdroj: NHL API přes veřejnou CORS bránu • načteno '+updated+(unknown?' • Pozor: '+unknown+' neznámých týmových zkratek':'');
+}
+async function nhlLoadV57(){
+ const date=$('nhlDateV57').value,status=$('nhlStatusV57');if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){status.textContent='Vyber platné datum.';return}
+ status.textContent='Načítám rozpis NHL…';$('nhlTotalsV57').textContent='';$('nhlMatchesV57').replaceChildren();
+ // NHL feed has no browser CORS header. A public relay reads only public NHL schedule data.
+ const source='https://api-web.nhle.com/v1/schedule/'+date;
+ const url='https://proxy.cors.dev/'+source;
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),15000);
+ try{
+  const response=await fetch(url,{signal:ctrl.signal,cache:'no-store',credentials:'omit'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const payload=await response.json();if(!Array.isArray(payload.gameWeek))throw new Error('Neplatná odpověď rozpisu');
+  const games=payload.gameWeek.flatMap(day=>Array.isArray(day.games)?day.games:[]);
+  nhlRenderV57(games,date,new Date().toLocaleString('cs-CZ'));
+ }catch(err){status.textContent='Rozpis se nepodařilo načíst ('+(err.name==='AbortError'?'vypršel čas':err.message)+'). Zkontroluj připojení nebo to zkus později. Žádná data aplikace se nezměnila.'}
+ finally{clearTimeout(timer)}
+}
+window.addEventListener('DOMContentLoaded',()=>{
+ const date=$('nhlDateV57'),button=$('nhlLoadV57');if(!date||!button)return;
+ date.value=localISODate();button.addEventListener('click',nhlLoadV57);nhlLoadV57();
+});
